@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Voice Form Agent",
+  "version": "1.0",
+  "description": "Asisten AI pengisi form berbasis suara",
+  "permissions": ["activeTab", "scripting", "tabs"],
+  "action": {
+    "default_title": "Buka Voice Form Agent"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"]
+    }
+  ]
+}

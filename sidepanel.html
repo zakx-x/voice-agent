@@ -4,19 +4,133 @@
   <meta charset="UTF-8">
   <title>Voice Form Agent</title>
   <style>
-    body { font-family: sans-serif; padding: 16px; margin: 0; background: #1e1e24; color: #f4f4f4; }
-    button { width: 100%; padding: 10px; margin-top: 8px; cursor: pointer; border: none; border-radius: 6px; background: #ff2e63; color: #fff; font-weight: bold; }
-    textarea { width: 100%; height: 80px; margin-top: 8px; box-sizing: border-box; padding: 8px; border-radius: 6px; }
-    pre { background: #141418; padding: 10px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; border-radius: 6px; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: sans-serif;
+      padding: 14px;
+      margin: 0;
+      background: #1e1e24;
+      color: #f4f4f4;
+      font-size: 13px;
+    }
+    h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      color: #ffffff;
+    }
+    h4 {
+      margin: 12px 0 6px 0;
+      font-size: 13px;
+      color: #cfcfd8;
+    }
+    .settings-box {
+      background: #272730;
+      border: 1px solid #353542;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .settings-title {
+      font-weight: bold;
+      font-size: 12px;
+      color: #cfcfd8;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: #bdbdc7;
+      margin-top: 6px;
+      margin-bottom: 3px;
+    }
+    input[type="password"],
+    input[type="text"],
+    textarea {
+      width: 100%;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #3a3a48;
+      background: #141418;
+      color: #f4f4f4;
+      font-family: inherit;
+      font-size: 12px;
+    }
+    input:focus,
+    textarea:focus {
+      outline: 1px solid #ff2e63;
+      border-color: #ff2e63;
+    }
+    textarea {
+      height: 90px;
+      margin-top: 8px;
+      resize: vertical;
+    }
+    button {
+      width: 100%;
+      padding: 9px 10px;
+      margin-top: 8px;
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      background: #ff2e63;
+      color: #fff;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    button:hover:not(:disabled) {
+      background: #e02454;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    #btn-save-settings {
+      background: #3a3a4a;
+      margin-top: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+    #btn-save-settings:hover:not(:disabled) {
+      background: #4b4b60;
+    }
+    pre {
+      background: #141418;
+      border: 1px solid #2e2e3a;
+      padding: 10px;
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.45;
+      max-height: 210px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-radius: 6px;
+      color: #e6e6ee;
+    }
   </style>
 </head>
 <body>
   <h3>Voice Form Agent</h3>
-  <button id="btn-scan">1. Scan Kolom Form</button>
-  <textarea id="input-text" placeholder="Nanti hasil suara atau teks uji coba masuk di sini..."></textarea>
-  <button id="btn-fill">2. Isi Form</button>
+
+  <section class="settings-box">
+    <div class="settings-title">Pengaturan Gemini AI</div>
+    <label for="api-key">Gemini API Key</label>
+    <input type="password" id="api-key" placeholder="Masukkan Gemini API Key..." autocomplete="off">
+
+    <label for="model-id">Model ID</label>
+    <input type="text" id="model-id" value="gemini-2.5-flash" placeholder="gemini-2.5-flash">
+
+    <button id="btn-save-settings" type="button">Simpan Pengaturan</button>
+  </section>
+
+  <button id="btn-scan" type="button">1. Scan Kolom Form</button>
+  <textarea id="input-text" placeholder="Tulis atau tempel kalimat alami di sini, misal: Nama saya Budi Santoso, lahir 17 Agustus 1998, email budi@mail.com..."></textarea>
+  <button id="btn-fill" type="button">2. Isi Form</button>
+
   <h4>Log Status:</h4>
-  <pre id="output">Siap digunakan di Opera GX.</pre>
+  <pre id="output">Siap digunakan di Opera GX &amp; Chrome.</pre>
 
   <script src="sidepanel.js"></script>
 </body>

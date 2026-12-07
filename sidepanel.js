@@ -1,17 +1,36 @@
-const DEFAULT_MODEL = "gemini-2.5-flash";
-
-const apiKeyInput = document.getElementById("api-key");
-const modelIdInput = document.getElementById("model-id");
-const btnSaveSettings = document.getElementById("btn-save-settings");
-const btnScan = document.getElementById("btn-scan");
-const btnFill = document.getElementById("btn-fill");
 const inputText = document.getElementById("input-text");
+const btnFill = document.getElementById("btn-fill");
+const btnScan = document.getElementById("btn-scan");
 const output = document.getElementById("output");
 
-function setBusyState(isBusy) {
-  btnScan.disabled = isBusy;
+const DEFAULT_FILL_LABEL = "Isi Form Otomatis";
+const DEFAULT_SCAN_LABEL = "Cek Kolom Form";
+
+function setStatus(message, type = "info") {
+  output.classList.remove("status-success", "status-error");
+  if (type === "success") {
+    output.classList.add("status-success");
+  } else if (type === "error") {
+    output.classList.add("status-error");
+  }
+  output.textContent = message;
+}
+
+function setLoadingState(activeButton) {
+  const isBusy = Boolean(activeButton);
   btnFill.disabled = isBusy;
-  btnSaveSettings.disabled = isBusy;
+  btnScan.disabled = isBusy;
+
+  if (activeButton === "fill") {
+    btnFill.textContent = "Sedang memproses...";
+    btnScan.textContent = DEFAULT_SCAN_LABEL;
+  } else if (activeButton === "scan") {
+    btnFill.textContent = DEFAULT_FILL_LABEL;
+    btnScan.textContent = "Memeriksa...";
+  } else {
+    btnFill.textContent = DEFAULT_FILL_LABEL;
+    btnScan.textContent = DEFAULT_SCAN_LABEL;
+  }
 }
 
 function sendRuntimeMessage(payload) {
@@ -26,103 +45,66 @@ function sendRuntimeMessage(payload) {
   });
 }
 
-function loadSettings() {
-  chrome.storage.local.get(["geminiApiKey", "geminiModel"], (result) => {
-    if (chrome.runtime.lastError) {
-      output.textContent = `Gagal memuat pengaturan: ${chrome.runtime.lastError.message}`;
-      return;
-    }
-
-    if (typeof result.geminiApiKey === "string") {
-      apiKeyInput.value = result.geminiApiKey;
-    }
-
-    if (typeof result.geminiModel === "string" && result.geminiModel.trim()) {
-      modelIdInput.value = result.geminiModel.trim();
-    } else {
-      modelIdInput.value = DEFAULT_MODEL;
-    }
-  });
-}
-
-btnSaveSettings.addEventListener("click", () => {
-  const apiKey = apiKeyInput.value.trim();
-  const model = modelIdInput.value.trim() || DEFAULT_MODEL;
-  modelIdInput.value = model;
-
-  chrome.storage.local.set(
-    {
-      geminiApiKey: apiKey,
-      geminiModel: model
-    },
-    () => {
-      if (chrome.runtime.lastError) {
-        output.textContent = `Gagal menyimpan pengaturan: ${chrome.runtime.lastError.message}`;
-        return;
-      }
-      output.textContent = `Pengaturan tersimpan.\nModel: ${model}\nAPI Key: ${apiKey ? "Tersimpan" : "Kosong"}`;
-    }
-  );
-});
-
 btnScan.addEventListener("click", async () => {
-  setBusyState(true);
-  output.textContent = "Memindai kolom form di tab aktif...";
+  setLoadingState("scan");
+  setStatus("Sedang memeriksa kolom formulir di halaman aktif...");
 
   try {
     const response = await sendRuntimeMessage({ action: "REQUEST_SCAN" });
+
     if (!response || !response.success) {
-      output.textContent = `Gagal scan form:\n${(response && response.error) || "Terjadi kesalahan tidak diketahui."}`;
+      setStatus(
+        (response && response.error) || "Gagal memeriksa kolom formulir.",
+        "error"
+      );
       return;
     }
 
     const fields = response.fields || [];
     if (!fields.length) {
-      output.textContent = `Scan selesai (${response.tabTitle || "Tab Aktif"}).\nTidak ditemukan kolom form yang terlihat.`;
+      setStatus("Tidak ada kolom formulir yang ditemukan di halaman ini.", "error");
       return;
     }
 
-    output.textContent =
-      `Ditemukan ${fields.length} kolom form` +
-      (response.tabTitle ? ` pada "${response.tabTitle}"` : "") +
-      `:\n\n${JSON.stringify(fields, null, 2)}`;
+    const listLines = fields.map((field, idx) => {
+      const name = field.label || `Kolom ${idx + 1}`;
+      return `${idx + 1}. ${name}`;
+    });
+
+    setStatus(
+      `Ditemukan ${fields.length} kolom formulir:\n${listLines.join("\n")}`,
+      "success"
+    );
   } catch (err) {
-    output.textContent = `Error saat scan form:\n${err.message}`;
+    setStatus(`Terjadi kesalahan: ${err.message}`, "error");
   } finally {
-    setBusyState(false);
+    setLoadingState(null);
   }
 });
 
 btnFill.addEventListener("click", async () => {
-  const apiKey = apiKeyInput.value.trim();
-  const model = modelIdInput.value.trim() || DEFAULT_MODEL;
   const userText = inputText.value.trim();
 
-  if (!apiKey) {
-    output.textContent = "Harap masukkan Gemini API Key terlebih dahulu lalu klik Simpan Pengaturan.";
-    apiKeyInput.focus();
-    return;
-  }
-
   if (!userText) {
-    output.textContent = "Harap masukkan teks atau data yang ingin diisikan ke form.";
+    setStatus("Ketik atau tempel data Anda terlebih dahulu.", "error");
     inputText.focus();
     return;
   }
 
-  setBusyState(true);
-  output.textContent = "Memproses dengan AI...";
+  setLoadingState("fill");
+  setStatus("AI sedang memproses teks dan mengisi formulir...");
 
   try {
     const response = await sendRuntimeMessage({
       action: "REQUEST_AI_FILL",
-      userText,
-      apiKey,
-      model
+      userText
     });
 
     if (!response || !response.success) {
-      output.textContent = `Gagal mengisi form:\n${(response && response.error) || "Terjadi kesalahan tidak diketahui."}`;
+      setStatus(
+        (response && response.error) || "Gagal mengisi formulir otomatis.",
+        "error"
+      );
       return;
     }
 
@@ -130,17 +112,35 @@ btnFill.addEventListener("click", async () => {
       response.fillResult && typeof response.fillResult.filledCount === "number"
         ? response.fillResult.filledCount
         : 0;
+    const filledIds =
+      response.fillResult && Array.isArray(response.fillResult.filledIds)
+        ? response.fillResult.filledIds
+        : [];
     const scannedCount =
       typeof response.scannedCount === "number" ? response.scannedCount : 0;
+    const aiData = response.aiData || {};
+    const fieldLabels = response.fieldLabels || {};
 
-    output.textContent =
-      `Selesai! Berhasil mengisi ${filledCount} dari ${scannedCount} kolom form.\n\n` +
-      `Hasil Ekstraksi AI:\n${JSON.stringify(response.aiData, null, 2)}`;
+    if (filledCount === 0) {
+      setStatus(
+        `Tidak ada kolom yang terisi dari ${scannedCount} kolom yang ditemukan. Pastikan informasi sesuai dengan formulir.`,
+        "error"
+      );
+      return;
+    }
+
+    const summaryLines = filledIds.map((id) => {
+      const label = fieldLabels[id] || id;
+      return `• ${label}: ${aiData[id]}`;
+    });
+
+    setStatus(
+      `Berhasil mengisi ${filledCount} dari ${scannedCount} kolom!\n\n${summaryLines.join("\n")}`,
+      "success"
+    );
   } catch (err) {
-    output.textContent = `Error saat memproses AI:\n${err.message}`;
+    setStatus(`Terjadi kesalahan: ${err.message}`, "error");
   } finally {
-    setBusyState(false);
+    setLoadingState(null);
   }
 });
-
-loadSettings();

@@ -1,3 +1,7 @@
+// Tempel URL Vercel backend Anda yang sudah di-deploy di sini
+// Contoh: "https://voice-form-agent-api.vercel.app/api/extract"
+const BACKEND_URL = "https://YOUR-VERCEL-PROJECT.vercel.app/api/extract";
+
 let lastTargetTabId = null;
 
 const RESTRICTED_URL_PREFIXES = [
@@ -9,22 +13,17 @@ const RESTRICTED_URL_PREFIXES = [
   "devtools://"
 ];
 
-const SYSTEM_INSTRUCTION = [
-  "You are a silent, precision form-filling data extractor.",
-  "You will receive a JSON array of detected form fields (FORM_FIELDS) and a natural sentence from the user in Indonesian or English (USER_INPUT).",
-  "Return ONLY a single flat JSON object mapping matching field `id` keys (e.g. \"field_0\") to clean extracted values.",
-  "Strict rules:",
-  "1. Strip all filler, conversational words, and labels (e.g. remove \"jadi nama saya\", \"tanggal lahir saya\", \"emailnya adalah\", \"my name is\"). Output only the clean value.",
-  "2. For fields with type \"date\", convert any natural date (Indonesian or English, e.g. \"17 Agustus 1998\" or \"May 5, 2001\") into strict YYYY-MM-DD format.",
-  "3. For \"select\" fields, inspect the field's `options` array and pick the exact matching option `value` (or `text` if value is empty).",
-  "4. For \"checkbox\" or \"radio\" fields, return a boolean (`true`/`false`) or the exact matching option value/label.",
-  "5. Omit or set `null` for any field not explicitly mentioned by the user.",
-  "6. Never invent, guess, or hallucinate data. Never wrap the output in markdown or add explanations."
-].join("\n");
-
 function isRestrictedUrl(url) {
   if (!url) return false;
   return RESTRICTED_URL_PREFIXES.some((prefix) => url.startsWith(prefix));
+}
+
+function isPlaceholderBackendUrl(url) {
+  if (typeof url !== "string" || !url.trim()) return true;
+  return (
+    url.includes("YOUR-VERCEL-PROJECT") ||
+    !/^https?:\/\/.+/i.test(url.trim())
+  );
 }
 
 async function trackTabIfNormalWindow(tabId, windowId) {
@@ -50,8 +49,8 @@ chrome.action.onClicked.addListener(async (tab) => {
   chrome.windows.create({
     url: chrome.runtime.getURL("sidepanel.html"),
     type: "popup",
-    width: 400,
-    height: 680
+    width: 390,
+    height: 620
   });
 });
 
@@ -114,7 +113,7 @@ async function getTargetTab() {
 
   if (!candidate || typeof candidate.id !== "number") {
     throw new Error(
-      "Tidak ada tab browser normal yang ditemukan. Buka halaman form terlebih dahulu."
+      "Tidak ada halaman web yang aktif. Silakan buka halaman formulir terlebih dahulu."
     );
   }
 
@@ -127,7 +126,7 @@ async function sendMessageToTargetTab(message) {
 
   if (isRestrictedUrl(tab.url)) {
     throw new Error(
-      `Halaman internal browser (${tab.url}) tidak dapat diakses oleh ekstensi. Pindah ke tab website atau form target.`
+      "Halaman sistem browser tidak bisa diisi. Pindah ke tab website formulir terlebih dahulu."
     );
   }
 
@@ -143,10 +142,10 @@ async function sendMessageToTargetTab(message) {
     } catch (injectErr) {
       const isFileUrl = tab.url && tab.url.startsWith("file://");
       const hint = isFileUrl
-        ? " Untuk file lokal (file://), aktifkan 'Allow access to file URLs' pada pengaturan ekstensi di browser."
+        ? " Untuk file lokal (file://), aktifkan izin 'Allow access to file URLs' di pengaturan ekstensi."
         : "";
       throw new Error(
-        `Gagal menyuntikkan content.js ke tab aktif: ${injectErr.message}.${hint}`
+        `Ekstensi belum bisa membaca halaman ini.${hint}`
       );
     }
 
@@ -155,78 +154,36 @@ async function sendMessageToTargetTab(message) {
       return { tab, response: retryResponse };
     } catch (retryErr) {
       throw new Error(
-        `Gagal berkomunikasi dengan halaman target setelah injeksi ulang: ${retryErr.message || firstErr.message}`
+        `Gagal terhubung ke halaman formulir. Coba muat ulang (refresh) halaman tersebut lalu ulangi.`
       );
     }
   }
 }
 
-function parseAiJson(rawText) {
-  if (typeof rawText !== "string" || !rawText.trim()) {
-    throw new Error("Respons AI kosong.");
+async function callBackendExtractor({ fields, userText }) {
+  if (isPlaceholderBackendUrl(BACKEND_URL)) {
+    throw new Error(
+      "Server AI belum terhubung. Silakan isi BACKEND_URL di file background.js dengan URL Vercel Anda."
+    );
   }
-
-  let cleaned = rawText.trim();
-  if (cleaned.startsWith("```")) {
-    cleaned = cleaned
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/, "")
-      .trim();
-  }
-
-  let parsed;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch (err) {
-    throw new Error(`Respons AI bukan JSON valid: ${err.message}`);
-  }
-
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("Respons AI harus berupa objek JSON datar (flat object).");
-  }
-
-  return parsed;
-}
-
-async function callGeminiExtractor({ fields, userText, apiKey, model }) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  const payload = {
-    system_instruction: {
-      parts: [{ text: SYSTEM_INSTRUCTION }]
-    },
-    contents: [
-      {
-        role: "user",
-        parts: [
-          {
-            text: `FORM_FIELDS:\n${JSON.stringify(fields, null, 2)}\n\nUSER_INPUT:\n${userText}`
-          }
-        ]
-      }
-    ],
-    generationConfig: {
-      temperature: 0,
-      responseMimeType: "application/json"
-    }
-  };
 
   let res;
   try {
-    res = await fetch(endpoint, {
+    res = await fetch(BACKEND_URL, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "X-App-Client": "voice-form-agent-ext"
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ fields, userText })
     });
-  } catch (networkErr) {
-    throw new Error(`Gagal menghubungi Gemini API: ${networkErr.message}`);
+  } catch (_) {
+    throw new Error(
+      "Tidak dapat terhubung ke server AI. Pastikan koneksi internet aktif dan URL server Vercel sudah benar."
+    );
   }
 
-  let json;
+  let json = null;
   try {
     json = await res.json();
   } catch (_) {
@@ -234,32 +191,33 @@ async function callGeminiExtractor({ fields, userText, apiKey, model }) {
   }
 
   if (!res.ok) {
-    const apiMessage =
-      json && json.error && json.error.message
-        ? json.error.message
-        : `HTTP ${res.status} ${res.statusText}`;
-    throw new Error(`Gemini API error (${res.status}): ${apiMessage}`);
+    const serverError =
+      json && typeof json.error === "string" && json.error.trim()
+        ? json.error.trim()
+        : `Server mengembalikan kode error ${res.status}.`;
+    throw new Error(serverError);
   }
 
-  const candidate = json && Array.isArray(json.candidates) ? json.candidates[0] : null;
-  const parts = candidate && candidate.content && Array.isArray(candidate.content.parts)
-    ? candidate.content.parts
-    : [];
-  const rawText = parts.map((p) => p.text || "").join("").trim();
-
-  if (!rawText) {
-    const finishReason = candidate && candidate.finishReason ? candidate.finishReason : "UNKNOWN";
-    throw new Error(`Gemini tidak mengembalikan teks JSON (finishReason: ${finishReason}).`);
+  if (
+    !json ||
+    !json.success ||
+    !json.data ||
+    typeof json.data !== "object" ||
+    Array.isArray(json.data)
+  ) {
+    throw new Error(
+      (json && json.error) || "Respons dari server AI tidak sesuai format."
+    );
   }
 
-  return parseAiJson(rawText);
+  return json.data;
 }
 
 async function handleRequestScan() {
   const { tab, response } = await sendMessageToTargetTab({ action: "SCAN_FORM" });
   if (!response || !response.success) {
     throw new Error(
-      (response && response.error) || "Gagal memindai kolom form di halaman target."
+      (response && response.error) || "Gagal memeriksa kolom formulir di halaman ini."
     );
   }
 
@@ -272,38 +230,25 @@ async function handleRequestScan() {
 }
 
 async function handleRequestAiFill(request) {
-  const userText = typeof request.userText === "string" ? request.userText.trim() : "";
-  const apiKey = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
-  const model =
-    typeof request.model === "string" && request.model.trim()
-      ? request.model.trim()
-      : "gemini-2.5-flash";
-
-  if (!apiKey) {
-    throw new Error("Gemini API Key belum diisi.");
-  }
+  const userText =
+    typeof request.userText === "string" ? request.userText.trim() : "";
 
   if (!userText) {
-    throw new Error("Teks input masih kosong.");
+    throw new Error("Tulis atau tempel informasi Anda terlebih dahulu.");
   }
 
-  // 1. Fresh scan so field IDs match the current live DOM
+  // 1. Fresh scan so field IDs always match the live DOM
   const scanResult = await handleRequestScan();
   const fields = scanResult.fields;
 
   if (!fields.length) {
-    throw new Error("Tidak ada kolom form yang terdeteksi di halaman target.");
+    throw new Error("Tidak ada kolom formulir yang ditemukan di halaman ini.");
   }
 
-  // 2. Extract structured JSON via Gemini REST API
-  const aiData = await callGeminiExtractor({
-    fields,
-    userText,
-    apiKey,
-    model
-  });
+  // 2. Call Vercel backend proxy to extract structured JSON
+  const aiData = await callBackendExtractor({ fields, userText });
 
-  // 3. Fill the form on the target tab
+  // 3. Forward extracted values to the target tab
   const { response: fillResult } = await sendMessageToTargetTab({
     action: "FILL_FORM",
     data: aiData
@@ -311,15 +256,21 @@ async function handleRequestAiFill(request) {
 
   if (!fillResult || !fillResult.success) {
     throw new Error(
-      (fillResult && fillResult.error) || "Gagal mengisi form di halaman target."
+      (fillResult && fillResult.error) || "Gagal mengisi kolom formulir."
     );
   }
+
+  const fieldLabels = {};
+  fields.forEach((f) => {
+    fieldLabels[f.id] = f.label || f.id;
+  });
 
   return {
     success: true,
     scannedCount: fields.length,
     aiData,
-    fillResult
+    fillResult,
+    fieldLabels
   };
 }
 

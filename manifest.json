@@ -3,7 +3,7 @@
   "name": "Voice Form Agent",
   "version": "1.0",
   "description": "Asisten AI pengisi form berbasis suara",
-  "permissions": ["activeTab", "scripting", "tabs", "storage"],
+  "permissions": ["activeTab", "scripting", "tabs"],
   "host_permissions": ["<all_urls>"],
   "action": {
     "default_title": "Buka Voice Form Agent"

@@ -2,135 +2,163 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Voice Form Agent</title>
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: sans-serif;
-      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       margin: 0;
-      background: #1e1e24;
-      color: #f4f4f4;
-      font-size: 13px;
+      padding: 18px;
+      background: #16171d;
+      color: #f3f4f6;
+      font-size: 13.5px;
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
-    h3 {
-      margin: 0 0 10px 0;
-      font-size: 16px;
+    header {
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0 0 4px 0;
+      font-size: 19px;
+      font-weight: 700;
       color: #ffffff;
+      letter-spacing: -0.2px;
     }
-    h4 {
-      margin: 12px 0 6px 0;
-      font-size: 13px;
-      color: #cfcfd8;
+    .subtitle {
+      margin: 0;
+      font-size: 12.5px;
+      color: #a1a6b5;
     }
-    .settings-box {
-      background: #272730;
-      border: 1px solid #353542;
-      border-radius: 8px;
-      padding: 10px;
-      margin-bottom: 12px;
-    }
-    .settings-title {
-      font-weight: bold;
-      font-size: 12px;
-      color: #cfcfd8;
-      margin-bottom: 6px;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
-    label {
-      display: block;
-      font-size: 12px;
-      color: #bdbdc7;
-      margin-top: 6px;
-      margin-bottom: 3px;
-    }
-    input[type="password"],
-    input[type="text"],
     textarea {
       width: 100%;
-      padding: 8px;
-      border-radius: 6px;
-      border: 1px solid #3a3a48;
-      background: #141418;
-      color: #f4f4f4;
+      height: 155px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #2e3140;
+      background: #20222b;
+      color: #f9fafb;
       font-family: inherit;
-      font-size: 12px;
-    }
-    input:focus,
-    textarea:focus {
-      outline: 1px solid #ff2e63;
-      border-color: #ff2e63;
-    }
-    textarea {
-      height: 90px;
-      margin-top: 8px;
+      font-size: 13.5px;
+      line-height: 1.5;
       resize: vertical;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    textarea::placeholder {
+      color: #7c8296;
+    }
+    textarea:focus {
+      outline: none;
+      border-color: #ff2e63;
+      box-shadow: 0 0 0 2px rgba(255, 46, 99, 0.22);
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
     }
     button {
       width: 100%;
-      padding: 9px 10px;
-      margin-top: 8px;
-      cursor: pointer;
       border: none;
-      border-radius: 6px;
-      background: #ff2e63;
-      color: #fff;
-      font-weight: bold;
-      font-size: 13px;
+      border-radius: 10px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease, transform 0.05s ease;
     }
-    button:hover:not(:disabled) {
-      background: #e02454;
+    button:active:not(:disabled) {
+      transform: scale(0.99);
     }
     button:disabled {
-      opacity: 0.55;
+      opacity: 0.6;
       cursor: not-allowed;
     }
-    #btn-save-settings {
-      background: #3a3a4a;
-      margin-top: 8px;
-      padding: 7px 10px;
+    #btn-fill {
+      padding: 12px 14px;
+      background: #ff2e63;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    #btn-fill:hover:not(:disabled) {
+      background: #e62657;
+    }
+    #btn-scan {
+      padding: 8px 12px;
+      background: #252834;
+      color: #cbd0dc;
+      font-size: 12.5px;
+      font-weight: 500;
+      border: 1px solid #323646;
+    }
+    #btn-scan:hover:not(:disabled) {
+      background: #2e3242;
+      color: #ffffff;
+    }
+    .status-section {
+      margin-top: 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .status-label {
       font-size: 12px;
+      font-weight: 600;
+      color: #9ca3b5;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
     }
-    #btn-save-settings:hover:not(:disabled) {
-      background: #4b4b60;
-    }
-    pre {
-      background: #141418;
-      border: 1px solid #2e2e3a;
-      padding: 10px;
+    #output {
       margin: 0;
-      font-size: 11.5px;
-      line-height: 1.45;
-      max-height: 210px;
-      overflow: auto;
+      padding: 12px;
+      border-radius: 10px;
+      background: #1d1f28;
+      border: 1px solid #2b2e3d;
+      color: #dce0ea;
+      font-family: inherit;
+      font-size: 12.5px;
+      line-height: 1.55;
       white-space: pre-wrap;
       word-break: break-word;
-      border-radius: 6px;
-      color: #e6e6ee;
+      overflow-y: auto;
+      max-height: 215px;
+    }
+    #output.status-success {
+      border-color: rgba(0, 230, 118, 0.45);
+      background: rgba(0, 230, 118, 0.07);
+      color: #d8ffe9;
+    }
+    #output.status-error {
+      border-color: rgba(255, 107, 107, 0.5);
+      background: rgba(255, 107, 107, 0.08);
+      color: #ffd5d5;
     }
   </style>
 </head>
 <body>
-  <h3>Voice Form Agent</h3>
+  <header>
+    <h1>Voice Form Agent</h1>
+    <p class="subtitle">Tulis data diri Anda dengan bahasa santai, lalu biarkan AI mengisi formulir.</p>
+  </header>
 
-  <section class="settings-box">
-    <div class="settings-title">Pengaturan Gemini AI</div>
-    <label for="api-key">Gemini API Key</label>
-    <input type="password" id="api-key" placeholder="Masukkan Gemini API Key..." autocomplete="off">
+  <textarea
+    id="input-text"
+    placeholder="Contoh: jadi nama saya Zak, tanggal lahir 31 Agustus 2004, email zak@mail.com, jenis kelamin laki-laki..."
+  ></textarea>
 
-    <label for="model-id">Model ID</label>
-    <input type="text" id="model-id" value="gemini-2.5-flash" placeholder="gemini-2.5-flash">
+  <div class="actions">
+    <button id="btn-fill" type="button">Isi Form Otomatis</button>
+    <button id="btn-scan" type="button">Cek Kolom Form</button>
+  </div>
 
-    <button id="btn-save-settings" type="button">Simpan Pengaturan</button>
+  <section class="status-section">
+    <div class="status-label">Status</div>
+    <pre id="output">Siap membantu! Buka halaman formulir, ketik data Anda di atas, lalu klik Isi Form Otomatis.</pre>
   </section>
-
-  <button id="btn-scan" type="button">1. Scan Kolom Form</button>
-  <textarea id="input-text" placeholder="Tulis atau tempel kalimat alami di sini, misal: Nama saya Budi Santoso, lahir 17 Agustus 1998, email budi@mail.com..."></textarea>
-  <button id="btn-fill" type="button">2. Isi Form</button>
-
-  <h4>Log Status:</h4>
-  <pre id="output">Siap digunakan di Opera GX &amp; Chrome.</pre>
 
   <script src="sidepanel.js"></script>
 </body>

@@ -151,23 +151,25 @@
       const id = `field_${index++}`;
       el.setAttribute("data-vfa-id", id);
 
-      const fieldInfo = {
-        id,
-        label: getFieldLabel(el),
-        type,
-        tag
-      };
+      const label = getFieldLabel(el);
+      let options = [];
 
       if (tag === "select") {
-        fieldInfo.options = Array.from(el.options).map((opt) => ({
+        options = Array.from(el.options).map((opt) => ({
           value: opt.value,
           text: cleanText(opt.textContent)
         }));
       } else if (type === "radio" || type === "checkbox") {
-        fieldInfo.value = el.value;
+        options = [{ value: el.value, text: label }];
       }
 
-      fields.push(fieldInfo);
+      fields.push({
+        id,
+        label,
+        type,
+        tag,
+        options
+      });
     });
 
     return fields;
@@ -322,7 +324,11 @@
     }
 
     for (const [fieldId, rawValue] of Object.entries(data)) {
-      if (rawValue === null || rawValue === undefined || rawValue === "") {
+      if (
+        rawValue === null ||
+        rawValue === undefined ||
+        (typeof rawValue === "string" && rawValue.trim() === "")
+      ) {
         continue;
       }
 

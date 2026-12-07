@@ -1,6 +1,6 @@
 // Tempel URL Vercel backend Anda yang sudah di-deploy di sini
 // Contoh: "https://voice-form-agent-api.vercel.app/api/extract"
-const BACKEND_URL = "https://YOUR-VERCEL-PROJECT.vercel.app/api/extract";
+const BACKEND_URL = "https://voice-agent-backend-liard.vercel.app/api/extract";
 
 let lastTargetTabId = null;
 
